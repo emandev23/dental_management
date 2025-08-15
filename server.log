@@ -1,0 +1,40 @@
+/Users/imane/Documents/ISGA_PR_TUTO/venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory '/Users/imane/Documents/ISGA_PR_TUTO/static' in the STATICFILES_DIRS setting does not exist.
+
+System check identified 1 issue (0 silenced).
+Performing system checks...
+
+August 15, 2025 - 11:01:03
+Django version 4.2.23, using settings 'dental_management.settings'
+Starting development server at http://127.0.0.1:8000/
+Quit the server with CONTROL-C.
+
+/Users/imane/Documents/ISGA_PR_TUTO/venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory '/Users/imane/Documents/ISGA_PR_TUTO/static' in the STATICFILES_DIRS setting does not exist.
+
+System check identified 1 issue (0 silenced).
+Performing system checks...
+
+August 15, 2025 - 11:03:00
+Django version 4.2.23, using settings 'dental_management.settings'
+Starting development server at http://127.0.0.1:8000/
+Quit the server with CONTROL-C.
+
+/Users/imane/Documents/ISGA_PR_TUTO/venv/lib/python3.9/site-packages/urllib3/__init__.py:35: NotOpenSSLWarning: urllib3 v2 only supports OpenSSL 1.1.1+, currently the 'ssl' module is compiled with 'LibreSSL 2.8.3'. See: https://github.com/urllib3/urllib3/issues/3020
+  warnings.warn(
+System check identified some issues:
+
+WARNINGS:
+?: (staticfiles.W004) The directory '/Users/imane/Documents/ISGA_PR_TUTO/static' in the STATICFILES_DIRS setting does not exist.
+
+System check identified 1 issue (0 silenced).
+/Users/imane/Documents/ISGA_PR_TUTO/venv/lib/python3.9/site-packages/rest_framework/pagination.py:207: UnorderedObjectListWarning: Pagination may yield inconsistent results with an unordered object_list: <class 'core.models.Cabinet'> QuerySet.
+  paginator = self.django_paginator_class(queryset, page_size)
