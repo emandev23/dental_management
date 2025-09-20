@@ -16,6 +16,10 @@ urlpatterns = [
     path('users/<uuid:pk>/profile/', views.UserProfileView.as_view(), name='user_profile'),
     path('users/me/', views.CurrentUserView.as_view(), name='current_user'),
     
+    # Admin user management
+    path('admin/users/', views.AdminUserManagementView.as_view(), name='admin_user_management'),
+    path('admin/users/<uuid:pk>/', views.AdminUserDetailManagementView.as_view(), name='admin_user_detail_management'),
+    
     # Password management
     path('password/change/', views.PasswordChangeView.as_view(), name='password_change'),
     path('password/reset/', views.PasswordResetView.as_view(), name='password_reset'),
