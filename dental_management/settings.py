@@ -141,12 +141,29 @@ REST_FRAMEWORK = {
 }
 
 # CORS settings
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
-
 CORS_ALLOW_CREDENTIALS = True
+
+# In development, allow all localhost/127.0.0.1 origins on any port
+if DEBUG:
+    CORS_ALLOW_ALL_ORIGINS = True
+    CORS_ALLOWED_ORIGIN_REGEXES = [
+        r"^http://localhost(:\\d+)?$",
+        r"^http://127\\.0\\.0\\.1(:\\d+)?$",
+    ]
+else:
+    # In production, read allowed origins from environment
+    CORS_ALLOWED_ORIGINS = config(
+        'CORS_ALLOWED_ORIGINS',
+        default='http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002',
+        cast=lambda v: [s.strip() for s in v.split(',')]
+    )
+
+# CSRF trusted origins for cookie-based auth during local development and common dev ports
+CSRF_TRUSTED_ORIGINS = config(
+    'CSRF_TRUSTED_ORIGINS',
+    default='http://localhost:3001,http://127.0.0.1:3001,http://localhost:3002,http://127.0.0.1:3002,http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080,http://127.0.0.1:8080,http://localhost:4200,http://127.0.0.1:4200',
+    cast=lambda v: [s.strip() for s in v.split(',')]
+)
 
 # Security settings
 SECURE_BROWSER_XSS_FILTER = True

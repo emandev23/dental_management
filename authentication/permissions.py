@@ -221,3 +221,72 @@ class IsOwnerOrCabinetMember(permissions.BasePermission):
             return obj.cabinet == request.user.cabinet
         
         return False
+
+class IsAdminOrSuperUser(permissions.BasePermission):
+    """
+    Custom permission to only allow admins and superusers to access objects.
+    """
+    
+    def has_permission(self, request, view):
+        # Check if user is authenticated
+        if not request.user.is_authenticated:
+            return False
+            
+        # Allow superusers and admins
+        return request.user.is_superuser or request.user.is_admin
+    
+    def has_object_permission(self, request, view, obj):
+        # Check if user is authenticated
+        if not request.user.is_authenticated:
+            return False
+            
+        # Superusers can access everything
+        if request.user.is_superuser:
+            return True
+        
+        # Admins can access users in their cabinet
+        if request.user.is_admin and hasattr(request.user, 'cabinet') and request.user.cabinet:
+            if hasattr(obj, 'cabinet'):
+                return obj.cabinet == request.user.cabinet
+            # If object doesn't have cabinet, admin can still access it
+            return True
+        
+        return False
+
+class CanManageUsersInCabinet(permissions.BasePermission):
+    """
+    Custom permission to allow admins to manage users within their cabinet.
+    """
+    
+    def has_permission(self, request, view):
+        # Check if user is authenticated
+        if not request.user.is_authenticated:
+            return False
+            
+        # Superusers can manage all users
+        if request.user.is_superuser:
+            return True
+        
+        # Admins can manage users in their cabinet
+        if request.user.is_admin and hasattr(request.user, 'cabinet') and request.user.cabinet:
+            return True
+        
+        return False
+    
+    def has_object_permission(self, request, view, obj):
+        # Check if user is authenticated
+        if not request.user.is_authenticated:
+            return False
+            
+        # Superusers can manage all users
+        if request.user.is_superuser:
+            return True
+        
+        # Admins can manage users in their cabinet
+        if request.user.is_admin and hasattr(request.user, 'cabinet') and request.user.cabinet:
+            if hasattr(obj, 'cabinet'):
+                return obj.cabinet == request.user.cabinet
+            # If object doesn't have cabinet, admin can still manage it
+            return True
+        
+        return False

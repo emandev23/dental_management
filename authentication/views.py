@@ -20,7 +20,7 @@ from .serializers import (
     PasswordChangeSerializer, PasswordResetSerializer, PasswordResetConfirmSerializer,
     UserSessionSerializer, EmailAuthTokenSerializer
 )
-from .permissions import IsOwnerOrAdmin, IsCabinetMember
+from .permissions import IsOwnerOrAdmin, IsCabinetMember, IsAdminOrSuperUser, CanManageUsersInCabinet
 
 class UserSignupView(generics.CreateAPIView):
     """User registration endpoint"""
@@ -43,7 +43,7 @@ class UserSignupView(generics.CreateAPIView):
             )
         
         # Generate token
-        token, created = Token.objects.get_or_create(user=user)
+        token, _ = Token.objects.get_or_create(user=user)
         
         return Response({
             'message': 'User created successfully',
@@ -80,7 +80,7 @@ class UserLoginView(ObtainAuthToken):
         user.save()
         
         # Generate or get token
-        token, created = Token.objects.get_or_create(user=user)
+        token, _ = Token.objects.get_or_create(user=user)
         
         # Create session record only if user has a cabinet
         if user.cabinet:
@@ -114,7 +114,7 @@ class UserLogoutView(generics.GenericAPIView):
         # Delete the token
         try:
             request.user.auth_token.delete()
-        except:
+        except Exception:
             pass
         
         # Mark session as inactive if it exists
@@ -123,7 +123,7 @@ class UserLogoutView(generics.GenericAPIView):
                 user=request.user,
                 session_key=request.auth.key
             ).update(is_active=False)
-        except:
+        except Exception:
             pass
         
         logout(request)
@@ -136,7 +136,7 @@ class TokenRefreshView(generics.GenericAPIView):
     def post(self, request):
         # Create new token
         old_token = request.auth
-        new_token, created = Token.objects.get_or_create(user=request.user)
+        new_token, _ = Token.objects.get_or_create(user=request.user)
         
         # Delete old token
         if old_token and old_token != new_token:
@@ -151,7 +151,7 @@ class TokenRefreshView(generics.GenericAPIView):
                 session_key=new_token.key,
                 expires_at=timezone.now() + timedelta(hours=24)
             )
-        except:
+        except Exception:
             pass
         
         return Response({
@@ -167,23 +167,123 @@ class CurrentUserView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         return self.request.user
 
-class UserListView(generics.ListAPIView):
-    """List users (admin only)"""
+class UserListView(generics.ListCreateAPIView):
+    """List and create users (admin only)"""
     serializer_class = UserSerializer
-    permission_classes = [IsAdminUser]
+    permission_classes = [IsAuthenticated]
+    
+    def get_permissions(self):
+        """Override permissions based on request method"""
+        return [IsAuthenticated()]
     
     def get_queryset(self):
-        return User.objects.all().select_related('cabinet', 'profile')
+        """Filter queryset based on user permissions"""
+        user = self.request.user
+        
+        # Superusers can see all users
+        if user.is_superuser:
+            return User.objects.all().select_related('cabinet', 'profile')
+        
+        # Admins can see users in their cabinet
+        if user.is_admin and user.cabinet:
+            return User.objects.filter(cabinet=user.cabinet).select_related('cabinet', 'profile')
+        
+        # Regular users can only see themselves
+        return User.objects.filter(id=user.id).select_related('cabinet', 'profile')
+    
+    def perform_create(self, serializer):
+        """Override create to set cabinet for non-superuser admins"""
+        user = self.request.user
+        
+        # Superusers can create users in any cabinet
+        if user.is_superuser:
+            serializer.save()
+        # Admins can only create users in their own cabinet
+        elif user.is_admin and user.cabinet:
+            serializer.save(cabinet=user.cabinet)
+        else:
+            # This shouldn't happen due to permissions, but just in case
+            raise PermissionError("Only admins can create users")
 
 class UserDetailView(generics.RetrieveUpdateDestroyAPIView):
     """Get, update, and delete user information"""
     serializer_class = UserSerializer
-    permission_classes = [IsOwnerOrAdmin]
+    permission_classes = [IsAuthenticated]
     queryset = User.objects.all()
     lookup_field = 'pk'
     
+    def get_permissions(self):
+        """Override permissions based on request method"""
+        return [IsAuthenticated()]
+    
     def get_queryset(self):
-        return User.objects.all().select_related('cabinet', 'profile')
+        """Filter queryset based on user permissions"""
+        user = self.request.user
+        
+        # Superusers can see all users
+        if user.is_superuser:
+            return User.objects.all().select_related('cabinet', 'profile')
+        
+        # Admins can see users in their cabinet
+        if user.is_admin and user.cabinet:
+            return User.objects.filter(cabinet=user.cabinet).select_related('cabinet', 'profile')
+        
+        # Regular users can only see themselves
+        return User.objects.filter(id=user.id).select_related('cabinet', 'profile')
+    
+    def get_object(self):
+        """Override get_object to check permissions"""
+        obj = super().get_object()
+        user = self.request.user
+        
+        # Superusers can access any user
+        if user.is_superuser:
+            return obj
+        
+        # Admins can access users in their cabinet
+        if user.is_admin and user.cabinet and obj.cabinet == user.cabinet:
+            return obj
+        
+        # Users can only access their own profile
+        if obj.id == user.id:
+            return obj
+        
+        # If none of the above, raise permission denied
+        from rest_framework.exceptions import PermissionDenied
+        raise PermissionDenied("You don't have permission to access this user.")
+    
+    def perform_update(self, serializer):
+        """Override update to enforce cabinet restrictions for non-superuser admins"""
+        user = self.request.user
+        obj = self.get_object()
+        
+        # Superusers can update any user
+        if user.is_superuser:
+            serializer.save()
+        # Admins can only update users in their cabinet
+        elif user.is_admin and user.cabinet and obj.cabinet == user.cabinet:
+            # Prevent admins from changing cabinet
+            serializer.save(cabinet=user.cabinet)
+        # Users can only update their own profile
+        elif obj.id == user.id:
+            serializer.save()
+        else:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("You don't have permission to update this user.")
+    
+    def perform_destroy(self, instance):
+        """Override destroy to enforce admin-only deletion"""
+        user = self.request.user
+        
+        # Superusers can delete any user
+        if user.is_superuser:
+            instance.delete()
+        # Admins can only delete users in their cabinet
+        elif user.is_admin and user.cabinet and instance.cabinet == user.cabinet:
+            instance.delete()
+        else:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins can delete users.")
 
 class UserProfileView(generics.RetrieveUpdateAPIView):
     """Get and update user profile"""
@@ -193,7 +293,7 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         user_id = self.kwargs.get('pk')
         user = User.objects.get(id=user_id)
-        profile, created = UserProfile.objects.get_or_create(user=user)
+        profile, _ = UserProfile.objects.get_or_create(user=user)
         return profile
 
 class PasswordChangeView(generics.GenericAPIView):
@@ -274,10 +374,9 @@ class UserSessionListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated]
     
     def get_queryset(self):
-        user = self.request.user
-        if user.is_admin:
+        if self.request.user.is_admin:
             return UserSession.objects.all().select_related('user', 'cabinet')
-        return UserSession.objects.filter(user=user).select_related('cabinet')
+        return UserSession.objects.filter(user=self.request.user).select_related('cabinet')
 
 class UserSessionDetailView(generics.RetrieveDestroyAPIView):
     """Get and delete user session"""
@@ -288,3 +387,89 @@ class UserSessionDetailView(generics.RetrieveDestroyAPIView):
     
     def get_queryset(self):
         return UserSession.objects.all().select_related('user', 'cabinet')
+
+class AdminUserManagementView(generics.ListCreateAPIView):
+    """Admin-only user management endpoint"""
+    serializer_class = UserSerializer
+    permission_classes = [IsAdminOrSuperUser]
+    
+    def get_queryset(self):
+        """Filter queryset based on admin permissions"""
+        user = self.request.user
+        
+        # Superusers can see all users
+        if user.is_superuser:
+            return User.objects.all().select_related('cabinet', 'profile')
+        
+        # Admins can see users in their cabinet
+        if user.is_admin and user.cabinet:
+            return User.objects.filter(cabinet=user.cabinet).select_related('cabinet', 'profile')
+        
+        # Fallback - should not happen due to permissions
+        return User.objects.none()
+    
+    def perform_create(self, serializer):
+        """Override create to set cabinet for non-superuser admins"""
+        user = self.request.user
+        
+        # Superusers can create users in any cabinet
+        if user.is_superuser:
+            serializer.save()
+        # Admins can only create users in their own cabinet
+        elif user.is_admin and user.cabinet:
+            serializer.save(cabinet=user.cabinet)
+        else:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins can create users")
+
+class AdminUserDetailManagementView(generics.RetrieveUpdateDestroyAPIView):
+    """Admin-only user detail management endpoint"""
+    serializer_class = UserSerializer
+    permission_classes = [CanManageUsersInCabinet]
+    queryset = User.objects.all()
+    lookup_field = 'pk'
+    
+    def get_queryset(self):
+        """Filter queryset based on admin permissions"""
+        user = self.request.user
+        
+        # Superusers can see all users
+        if user.is_superuser:
+            return User.objects.all().select_related('cabinet', 'profile')
+        
+        # Admins can see users in their cabinet
+        if user.is_admin and user.cabinet:
+            return User.objects.filter(cabinet=user.cabinet).select_related('cabinet', 'profile')
+        
+        # Fallback - should not happen due to permissions
+        return User.objects.none()
+    
+    def perform_update(self, serializer):
+        """Override update to enforce cabinet restrictions for non-superuser admins"""
+        user = self.request.user
+        obj = self.get_object()
+        
+        # Superusers can update any user
+        if user.is_superuser:
+            serializer.save()
+        # Admins can only update users in their cabinet
+        elif user.is_admin and user.cabinet and obj.cabinet == user.cabinet:
+            # Prevent admins from changing cabinet
+            serializer.save(cabinet=user.cabinet)
+        else:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("You don't have permission to update this user.")
+    
+    def perform_destroy(self, instance):
+        """Override destroy to enforce admin-only deletion"""
+        user = self.request.user
+        
+        # Superusers can delete any user
+        if user.is_superuser:
+            instance.delete()
+        # Admins can only delete users in their cabinet
+        elif user.is_admin and user.cabinet and instance.cabinet == user.cabinet:
+            instance.delete()
+        else:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("Only admins can delete users.")

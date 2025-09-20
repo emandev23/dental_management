@@ -244,6 +244,50 @@ curl -X POST http://localhost:8000/api/appointments/appointments/ \
 | `PUT` | `/api/treatments/treatment-plans/{id}/` | Update treatment plan | ✅ |
 | `DELETE` | `/api/treatments/treatment-plans/{id}/` | Delete treatment plan | ✅ |
 
+**Enhanced Treatment Plans Response:**
+The treatment plans API now includes essential patient and dentist information:
+
+```json
+[
+  {
+    "id": "plan-uuid-here",
+    "patient": "patient-uuid-here",
+    "dentist": "dentist-uuid-here",
+    "title": "Comprehensive Dental Treatment",
+    "description": "Complete dental restoration including crowns and fillings",
+    "diagnosis": "Multiple cavities and worn crowns",
+    "status": "PROPOSED",
+    "priority": "HIGH",
+    "created_date": "2024-01-15",
+    "proposed_start_date": "2024-02-01",
+    "estimated_completion_date": "2024-06-01",
+    "estimated_total_cost": "2500.00",
+    "insurance_coverage": "80.00",
+    "patient_responsibility": "500.00",
+    "notes": "Patient prefers to complete treatment in phases",
+    "patient_details": {
+      "id": "patient-uuid-here",
+      "patient_number": "P000001",
+      "first_name": "John",
+      "last_name": "Doe",
+      "full_name": "John Doe",
+      "phone_number": "+33123456789",
+      "email": "john.doe@email.com"
+    },
+    "dentist_details": {
+      "id": "dentist-uuid-here",
+      "username": "dr.smith",
+      "first_name": "Dr. Jane",
+      "last_name": "Smith",
+      "full_name": "Dr. Jane Smith",
+      "phone_number": "+33987654321",
+      "email": "dr.smith@cabinet.fr",
+      "role": "DENTIST"
+    }
+  }
+]
+```
+
 **Treatment Procedures:**
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
@@ -283,6 +327,77 @@ curl -X POST http://localhost:8000/api/treatments/treatment-plans/ \
 | `GET` | `/api/billing/invoices/{id}/` | Get invoice details | ✅ |
 | `PUT` | `/api/billing/invoices/{id}/` | Update invoice | ✅ |
 | `DELETE` | `/api/billing/invoices/{id}/` | Delete invoice | ✅ |
+| `GET` | `/api/billing/invoices/export/csv/` | Export invoices to Excel (.xlsx) | ✅ |
+| `GET` | `/api/billing/invoices/{id}/export/csv/` | Export single invoice to Excel (.xlsx) | ✅ |
+
+**Invoice Excel Export (All Invoices):**
+```http
+GET /api/billing/invoices/export/csv/
+```
+
+**Query Parameters:**
+- `patient`: Filter by patient ID
+- `status`: Filter by invoice status (DRAFT, SENT, PAID, etc.)
+- `start_date`: Filter invoices from date (YYYY-MM-DD)
+- `end_date`: Filter invoices to date (YYYY-MM-DD)
+- `treatment_plan`: Filter by treatment plan ID
+
+**Example Usage:**
+```bash
+# Export all invoices
+curl -H "Authorization: Token your_token" \
+  http://localhost:8000/api/billing/invoices/export/csv/ \
+  --output invoices.xlsx
+
+# Export invoices for specific patient
+curl -H "Authorization: Token your_token" \
+  "http://localhost:8000/api/billing/invoices/export/csv/?patient=patient-uuid" \
+  --output patient_invoices.xlsx
+
+# Export invoices by date range and status
+curl -H "Authorization: Token your_token" \
+  "http://localhost:8000/api/billing/invoices/export/csv/?start_date=2025-01-01&end_date=2025-12-31&status=PAID" \
+  --output paid_invoices_2025.xlsx
+```
+
+**Excel Features:**
+- **File Format**: Excel (.xlsx) with proper MIME type
+- **Styling**: Professional headers with blue background and white text
+- **Auto-sizing**: Columns automatically adjust to content width
+- **Data Types**: Proper formatting for numbers, dates, and text
+- **Sheet Name**: "Invoices Export" for bulk, "Invoice {number}" for single
+
+**Excel Columns (36 fields):**
+1. Invoice ID, Invoice Number, Issue Date, Due Date, Payment Terms, Status
+2. Patient ID, Patient Name, Patient Number, Patient Phone, Patient Email
+3. Treatment Plan ID, Treatment Plan Title, Treatment Plan Status
+4. Dentist ID, Dentist Name, Dentist Email
+5. Subtotal, Tax Rate (%), Tax Amount, Discount Rate (%), Discount Amount, Total Amount
+6. Insurance Provider, Insurance Policy Number, Insurance Coverage (%), Insurance Amount
+7. Patient Responsibility, Total Paid, Balance Due
+8. Sent Date, Paid Date, Notes, Internal Notes
+9. Invoice Items Count, Payments Count
+
+**Single Invoice Excel Export:**
+```http
+GET /api/billing/invoices/{id}/export/csv/
+```
+
+**Example Usage:**
+```bash
+# Export specific invoice by ID
+curl -H "Authorization: Token your_token" \
+  http://localhost:8000/api/billing/invoices/invoice-uuid-here/export/csv/ \
+  --output invoice_000001.xlsx
+```
+
+**Features:**
+- Exports only the specified invoice
+- Includes all 36 fields (same as bulk export)
+- Filename format: `invoice_{invoice_number}_{timestamp}.xlsx`
+- Professional Excel formatting with styled headers
+- Returns 404 if invoice not found
+- Respects tenant isolation
 
 **Payments:**
 | Method | Endpoint | Description | Auth Required |
